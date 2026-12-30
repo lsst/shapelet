@@ -97,6 +97,23 @@ class MatrixBuilderTestCase(lsst.shapelet.tests.ShapeletTestCase):
         self.assertFloatsAlmostEqual(np.dot(matrix1D, function.getCoefficients()),
                                      checkVector, rtol=1E-13, atol=1E-14)
 
+    def testLargePositions(self):
+        """Test that the precision does not depend on the position of the
+        origin of the pixel coordinates.
+        """
+        function = self.makeRandomShapeletFunction(order=4)
+        ellipse = function.getEllipse()
+        offset = lsst.geom.Extent2D(30000.0, 20000.0)
+        # Use positions that single precision represents exactly, like pixels.
+        x = np.round(self.xD*256)/256
+        y = np.round(self.yD*256)/256
+        expected = lsst.shapelet.MatrixBuilderD.Factory(x, y, function.getOrder())()(ellipse)
+        shifted = lsst.afw.geom.ellipses.Ellipse(ellipse.getCore(), ellipse.getCenter() + offset)
+        factory = lsst.shapelet.MatrixBuilderF.Factory((x + offset.getX()).astype(np.float32),
+                                                       (y + offset.getY()).astype(np.float32),
+                                                       function.getOrder())
+        self.assertFloatsAlmostEqual(factory()(shifted), expected, atol=1E-6*np.abs(expected).max(), rtol=0.0)
+
     def testRemappedShapeletMatrixBuilder(self):
         function = self.makeRandomShapeletFunction(order=4)
         size = 6
