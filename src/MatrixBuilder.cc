@@ -147,12 +147,14 @@ public:
 
     void readEllipse(afw::geom::ellipses::Ellipse const & ellipse) {
         geom::AffineTransform transform = ellipse.getGridTransform();
-        _xt = ndarray::asEigenArray(_x) * transform[geom::AffineTransform::XX]
-            + ndarray::asEigenArray(_y) * transform[geom::AffineTransform::XY]
-            + transform[geom::AffineTransform::X];
-        _yt = ndarray::asEigenArray(_x) * transform[geom::AffineTransform::YX]
-            + ndarray::asEigenArray(_y) * transform[geom::AffineTransform::YY]
-            + transform[geom::AffineTransform::Y];
+        // The offset of the transform cancels most of the position if the origin of the pixel coordinates
+        // is far away, so the sum needs double precision even if T is float.
+        auto x = ndarray::asEigenArray(_x).template cast<double>();
+        auto y = ndarray::asEigenArray(_y).template cast<double>();
+        _xt = (x * transform[geom::AffineTransform::XX] + y * transform[geom::AffineTransform::XY]
+               + transform[geom::AffineTransform::X]).template cast<T>();
+        _yt = (x * transform[geom::AffineTransform::YX] + y * transform[geom::AffineTransform::YY]
+               + transform[geom::AffineTransform::Y]).template cast<T>();
         _detFactor = transform.getLinear().computeDeterminant();
     }
 
